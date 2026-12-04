@@ -2290,7 +2290,7 @@ const hLeft = expEl('div', 'exp-header-left');
 hLeft.appendChild(expEl('div', 'exp-header-emoji', '🧭'));
 const hTexts = expEl('div');
 hTexts.appendChild(expEl('div', 'exp-title', 'Результати автоматичного оцінювання та самооцінювання'));
-hTexts.appendChild(expEl('div', 'exp-subtitle', 'Тренажер «' + EXPORT_META.trainer + '» • ' + EXPORT_META.section));
+hTexts.appendChild(expEl('div', 'exp-subtitle', EXPORT_META.section));
 hLeft.appendChild(hTexts);
 header.appendChild(hLeft);
 const hRight = expEl('div', 'exp-header-right');
@@ -2387,7 +2387,7 @@ body.appendChild(rules);
 page.appendChild(body);
 const footer = expEl('div', 'exp-footer');
 footer.appendChild(expEl('div', null, 'Підпис учителя: ______________'));
-footer.appendChild(expEl('div', null, 'Згенеровано: ' + fmtDate(now) + ', ' + fmtTime(now) + ' • Тренажер «' + EXPORT_META.trainer + '»'));
+footer.appendChild(expEl('div', null, 'Згенеровано: ' + fmtDate(now) + ', ' + fmtTime(now)));
 page.appendChild(footer);
 root.appendChild(page);
 }
