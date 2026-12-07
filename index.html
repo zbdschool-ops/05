@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script id="separate-progress">/* Окремий прогрес для кожної адреси (спільний ключ ПІБ не префіксується) */(function(){var p=location.pathname.replace(/index\.html$/,"")+"::";try{var S=Storage.prototype;["getItem","setItem","removeItem"].forEach(function(m){var f=S[m];S[m]=function(k){var a=[].slice.call(arguments);if(this===window.localStorage&&k!=="trainerStudentName")a[0]=p+k;return f.apply(this,a);};});}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>📖 § 5. Інформаційна війна як зброя сучасного світу — § 5. Інформаційна війна</title>
+<title>📖 § 5. Інформаційна війна як зброя сучасного світу</title>
 <script src="html2canvas.min.js"></script>
 <style>
 :root {
@@ -133,11 +133,16 @@ body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; ba
 .matching-column { background: var(--bg); border-radius: 12px; padding: 16px; }
 .matching-column h4 { font-size: 15px; color: var(--primary); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--border); text-align: center; }
 .matching-item { background: white; border: 2px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
-.matching-item:hover:not(.correct):not(.incorrect):not(.locked) { border-color: var(--accent); background: #eff6ff; }
+.matching-item:hover:not(.correct):not(.incorrect):not(.locked):not(.paired) { border-color: var(--accent); background: #eff6ff; }
 .matching-item:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 .matching-item.selected { border-color: var(--warning); background: #fef3c7; }
+/* З'єднана пара: підсвічуються ОБИДВІ картки (ліва і права) + однаковий номер пари */
+.matching-item.paired { border-color: var(--warning); background: #fef3c7; position: relative; }
+.matching-item.paired::after { content: attr(data-pair); position: absolute; top: -9px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: var(--warning); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
 .matching-item.correct { border-color: var(--success); background: #dcfce7; color: #166534; font-weight: 600; }
 .matching-item.incorrect { border-color: var(--danger); background: #fee2e2; color: #991b1b; }
+.matching-item.correct.paired::after { background: var(--success); }
+.matching-item.incorrect.paired::after { background: var(--danger); }
 /* ===== КАРКАС ЕТАЛОНА ===== */
 .image-container { position: relative; text-align: center; margin: 24px auto; border-radius: 12px; }
 .image-container img { width: 100%; max-width: 700px; height: auto; display: block; border-radius: 10px; margin: 0 auto; }
@@ -1892,6 +1897,17 @@ function getMatchState(grid) {
 if (!matchState[grid.id]) matchState[grid.id] = { pairs: {}, selected: null };
 return matchState[grid.id];
 }
+// Підсвітка ОБИДВОХ сторін пари + однаковий номер пари на лівій і правій картці
+function renderMatchPairs(grid) {
+const st = getMatchState(grid);
+grid.querySelectorAll('.matching-item').forEach(i => { i.classList.remove('paired'); i.removeAttribute('data-pair'); });
+Object.keys(st.pairs).forEach((c, idx) => {
+const cond = st.pairs[c];
+const ci = grid.querySelector('.matching-column:first-child .matching-item[data-concept="' + c + '"]');
+const di = grid.querySelector('.matching-column:last-child .matching-item[data-condition="' + cond + '"]');
+[ci, di].forEach(el => { if (el) { el.classList.add('paired'); el.setAttribute('data-pair', String(idx + 1)); } });
+});
+}
 function selectMatchingConcept(item) {
 if (item.classList.contains('locked') || item.classList.contains('correct')) return;
 const grid = item.closest('.matching-grid');
@@ -1909,6 +1925,7 @@ if (!grid) return;
 const st = getMatchState(grid);
 if (!st.selected) { showToast('💡 Спочатку обери поняття зліва'); return; }
 const cond = item.dataset.condition;
+// Якщо цей приклад уже зайнятий іншим поняттям — звільняємо його
 Object.keys(st.pairs).forEach(c => {
 if (st.pairs[c] === cond) {
 delete st.pairs[c];
@@ -1916,15 +1933,17 @@ const ci = grid.querySelector('.matching-column:first-child .matching-item[data-
 if (ci) ci.classList.remove('correct', 'incorrect');
 }
 });
+// Якщо обране поняття вже мало пару — звільняємо старий приклад
 if (st.pairs[st.selected]) {
 const old = grid.querySelector('.matching-column:last-child .matching-item[data-condition="' + st.pairs[st.selected] + '"]');
-if (old) old.classList.remove('selected', 'correct', 'incorrect');
+if (old) old.classList.remove('correct', 'incorrect');
 }
 st.pairs[st.selected] = cond;
-item.classList.add('selected');
+item.classList.remove('correct', 'incorrect');
 const conceptItem = grid.querySelector('.matching-column:first-child .matching-item[data-concept="' + st.selected + '"]');
-if (conceptItem) conceptItem.classList.remove('selected');
+if (conceptItem) conceptItem.classList.remove('selected', 'correct', 'incorrect');
 st.selected = null;
+renderMatchPairs(grid);
 showToast("✅ З'єднано!");
 }
 function checkMatching(gridId, feedbackId, taskId, totalPairs, lockSel) {
@@ -1959,7 +1978,8 @@ function retryMatching(gridId, feedbackId, taskId) {
 if (completedIds.has(taskId)) { showToast('✅ Це завдання вже зараховано!'); return; }
 const grid = document.getElementById(gridId);
 grid.querySelectorAll('.matching-item').forEach(i => {
-i.classList.remove('selected', 'correct', 'incorrect', 'locked');
+i.classList.remove('selected', 'correct', 'incorrect', 'locked', 'paired');
+i.removeAttribute('data-pair');
 i.style.pointerEvents = '';
 });
 matchState[gridId] = { pairs: {}, selected: null };
